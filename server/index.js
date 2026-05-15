@@ -20,6 +20,11 @@ app.use('/api/daily-log', require('./routes/dailyLog'))
 app.use('/api/body-metrics', require('./routes/bodyMetrics'))
 app.use('/api/activity-log', require('./routes/activityLog'))
 app.use('/api/custom-exercises', require('./routes/customExercises'))
+app.use('/api/templates', require('./routes/templates'))
+app.use('/api/programs', require('./routes/programs'))
+app.use('/api/social', require('./routes/social'))
+app.use('/api/feed', require('./routes/feed'))
+app.use('/api/public', require('./routes/public'))
 
 const PORT = process.env.PORT || 3002
 app.listen(PORT, () => console.log(`RepSearch v2 server running on port ${PORT}`))
