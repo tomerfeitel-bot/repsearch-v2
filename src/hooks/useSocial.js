@@ -34,8 +34,9 @@ export function useSocial(toast) {
   const loadFollowing = useCallback(async () => {
     try {
       const data = await api.get('/social/following')
-      setFollowing(data.users || [])
-      setFollowingIds(new Set((data.users || []).map(u => u.id)))
+      const users = data.following || data.users || []
+      setFollowing(users)
+      setFollowingIds(new Set(users.map(u => u.id)))
     } catch (err) {
       if (toast) toast(err.message || 'Failed to load following', 'error')
     }

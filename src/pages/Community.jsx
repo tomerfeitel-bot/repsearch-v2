@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useToast } from '../components/ui/Toast.jsx'
 import { useSocial } from '../hooks/useSocial.js'
+import { useDailyCheckin } from '../hooks/useDailyCheckin.js'
 import FeedCard from '../components/community/FeedCard.jsx'
 import PlansTab from '../components/community/PlansTab.jsx'
+import DailyCheckinModal from '../components/community/DailyCheckinModal.jsx'
 
 const TOP_TABS = [
   { v: 'feed',  label: 'Feed' },
@@ -14,9 +16,15 @@ export default function Community() {
   const toast = useToast()
   const [tab, setTab] = useState('feed')
   const { feed, feedLoading, loadFeed, loadFollowing, following } = useSocial(toast)
+  const daily = useDailyCheckin(toast)
   const [scope, setScope] = useState(null) // resolved after loadFollowing
 
-  useEffect(() => { loadFollowing() }, [loadFollowing])
+  useEffect(() => {
+    loadFollowing()
+    daily.loadToday().then(log => {
+      if (!log) daily.scheduleModalIfNeeded()
+    })
+  }, [loadFollowing, daily.loadToday, daily.scheduleModalIfNeeded])
 
   // Default scope: Following if user has any follows, else Global
   useEffect(() => {
@@ -84,6 +92,13 @@ export default function Community() {
       )}
 
       {tab === 'plans' && <PlansTab />}
+
+      <DailyCheckinModal
+        open={daily.showModal}
+        loading={daily.loading}
+        onClose={daily.dismissModal}
+        onSubmit={daily.submitCheckin}
+      />
     </div>
   )
 }
