@@ -1,6 +1,8 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo, createContext, useContext } from 'react'
 import { api } from '../lib/api.js'
 import { nanoid } from '../lib/nanoid.js'
+import { useAuth } from './useAuth.jsx'
+import { useToast } from '../components/ui/Toast.jsx'
 
 const PERSIST_KEY = 'repsearch_pinned_fields'
 
@@ -25,8 +27,12 @@ function freshSet(overrides = {}) {
   }
 }
 
-export function useWorkout(toast) {
-  const [workout, setWorkout] = useState(null)   // null = no active workout
+const WorkoutContext = createContext(null)
+
+export function WorkoutProvider({ children }) {
+  const { token } = useAuth()
+  const toast = useToast()
+  const [workout, setWorkout] = useState(null)
   const [loading, setLoading] = useState(true)
   const [collapsed, setCollapsed] = useState(new Set())
   const [pinnedFields, setPinnedFields] = useState(loadPinned)
@@ -36,13 +42,17 @@ export function useWorkout(toast) {
   const workoutRef = useRef(workout)
   workoutRef.current = workout
 
-  // Load active workout on mount
+  // Load active workout when authenticated; clear when not.
   useEffect(() => {
+    let cancelled = false
+    if (!token) { setWorkout(null); setLoading(false); return }
+    setLoading(true)
     api.get('/active-workout')
-      .then(d => { if (d.state) setWorkout(d.state) })
+      .then(d => { if (!cancelled && d.state) setWorkout(d.state) })
       .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [])
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [token])
 
   // Elapsed timer
   useEffect(() => {
@@ -53,7 +63,6 @@ export function useWorkout(toast) {
     return () => clearInterval(timerRef.current)
   }, [workout?.startedAt])
 
-  // Debounced persistence to server
   const scheduleSync = useCallback((nextState) => {
     clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
@@ -65,22 +74,25 @@ export function useWorkout(toast) {
     }, 1000)
   }, [])
 
-  function update(fn) {
+  const update = useCallback((fn) => {
     setWorkout(prev => {
       const next = fn(prev)
       scheduleSync(next)
       return next
     })
-  }
+  }, [scheduleSync])
 
   const startWorkout = useCallback((opts = {}) => {
-    const { name = null, exercises: templateExercises = [] } = opts
+    const { name = null, dayLabel = null, exercises: templateExercises = [] } = opts
     const w = {
       startedAt: new Date().toISOString(),
       name,
+      dayLabel,
       exercises: templateExercises.map(e => ({
         exerciseId: e.exerciseId || e.exercise_id || e.id,
         exerciseName: e.exerciseName || e.name || '',
+        primary_muscle: e.primary_muscle || null,
+        equipment_type: e.equipment_type || null,
         sets: [],
       })),
     }
@@ -98,6 +110,8 @@ export function useWorkout(toast) {
         exercises: [...prev.exercises, {
           exerciseId: exercise.id || exercise.exerciseId,
           exerciseName: exercise.name || exercise.exerciseName || '',
+          primary_muscle: exercise.primary_muscle || null,
+          equipment_type: exercise.equipment_type || null,
           sets: [],
         }],
       }
@@ -187,9 +201,11 @@ export function useWorkout(toast) {
   const finishWorkout = useCallback(async (meta = {}) => {
     const w = workoutRef.current
     if (!w) return null
+    // session_position computed by backend from set_number + timestamps; here we just send the sets in order.
     const allSets = []
     for (const ex of w.exercises) {
       ex.sets.forEach((s, idx) => {
+        if (!s.done && s.weight_kg == null && s.reps == null) return
         allSets.push({
           exercise_id: ex.exerciseId,
           set_number: idx + 1,
@@ -198,16 +214,25 @@ export function useWorkout(toast) {
           reps: s.reps,
           rir: s.rir,
           failure: s.failure ? 1 : 0,
+          rom_category: s.rom_category || null,
+          tempo_tag: s.tempo_tag || null,
+          intensity_technique: s.intensity_technique || null,
+          machine_brand: s.machine_brand || null,
+          machine_model: s.machine_model || null,
+          equipment_type: s.equipment_type || ex.equipment_type || null,
+          pain_flag: s.pain_flag ? 1 : 0,
+          variation_details: s.variation_details || null,
           client_ts: s.client_ts,
         })
       })
     }
-    const durationMin = Math.round(elapsedSec / 60)
+    const durationMin = Math.max(1, Math.round(elapsedSec / 60))
     try {
       const result = await api.post('/workouts', {
         date: w.startedAt.slice(0, 10),
         start_time: w.startedAt,
         duration_min: durationMin,
+        workout_day: w.dayLabel || null,
         sets: allSets,
         ...meta,
       })
@@ -217,7 +242,7 @@ export function useWorkout(toast) {
       setCollapsed(new Set())
       return result
     } catch (err) {
-      if (toast) toast(err.message || 'Failed to save workout', 'error')
+      toast(err.message || 'Failed to save workout', 'error')
       return null
     }
   }, [elapsedSec, toast])
@@ -229,7 +254,6 @@ export function useWorkout(toast) {
     setCollapsed(new Set())
   }, [])
 
-  // Sorted exercise list — exercises with sets sorted by first-set client_ts, then unsorted
   const sortedExercises = useMemo(() => {
     if (!workout) return []
     const withIdx = workout.exercises.map((ex, originalIdx) => ({ ...ex, originalIdx }))
@@ -243,7 +267,7 @@ export function useWorkout(toast) {
     return [...withSets, ...withoutSets]
   }, [workout])
 
-  return {
+  const value = {
     workout,
     loading,
     sortedExercises,
@@ -262,4 +286,12 @@ export function useWorkout(toast) {
     finishWorkout,
     discardWorkout,
   }
+
+  return <WorkoutContext.Provider value={value}>{children}</WorkoutContext.Provider>
+}
+
+export function useWorkout() {
+  const ctx = useContext(WorkoutContext)
+  if (!ctx) throw new Error('useWorkout must be used inside <WorkoutProvider>')
+  return ctx
 }

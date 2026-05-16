@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth.jsx'
 import BottomNav from './components/BottomNav.jsx'
+import FloatingWorkoutBar from './components/FloatingWorkoutBar.jsx'
 import Auth from './pages/Auth.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import Community from './pages/Community.jsx'
@@ -59,6 +60,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/community" replace />} />
         </Routes>
       </main>
+      <FloatingWorkoutBar />
       {!hideNav && <BottomNav />}
     </div>
   )

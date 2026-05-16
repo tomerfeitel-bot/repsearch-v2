@@ -1,8 +1,15 @@
+import StartScreen from '../components/workout/StartScreen.jsx'
+import ActiveWorkout from '../components/workout/ActiveWorkout.jsx'
+import { useWorkout } from '../hooks/useWorkout.jsx'
+
 export default function Workout() {
-  return (
-    <div className="min-h-screen pb-24 p-4">
-      <h1 className="text-2xl font-bold">Workout</h1>
-      <p className="text-sm text-gray-500 mt-2">Hevy-style workout screen lands in Phase 8.</p>
-    </div>
-  )
+  const { workout, startWorkout, loading } = useWorkout()
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center text-gray-500 text-sm">Loading...</div>
+  }
+
+  if (!workout) return <StartScreen onStart={startWorkout} />
+
+  return <ActiveWorkout />
 }
