@@ -1,5 +1,6 @@
 const express = require('express')
-const { runQuery, getOne } = require('../db')
+const bcrypt = require('bcryptjs')
+const { db, runQuery, getOne } = require('../db')
 const { authRequired } = require('../auth')
 const {
   safeNum, safeInt, safeStr, safeEnum, safeBool, ageRangeFromDob,
@@ -122,6 +123,28 @@ router.post('/advanced', authRequired, (req, res) => {
   }
   req.body = filtered
   return patchUser(req, res)
+})
+
+router.delete('/', authRequired, async (req, res) => {
+  const password = typeof req.body?.password === 'string' ? req.body.password : ''
+  if (!password) return res.status(400).json({ error: 'Password confirmation required' })
+
+  const user = getOne('SELECT id, password_hash FROM users WHERE id = ?', [req.user.id])
+  if (!user) return res.status(404).json({ error: 'User not found' })
+
+  const ok = await bcrypt.compare(password, user.password_hash)
+  if (!ok) return res.status(401).json({ error: 'Incorrect password' })
+
+  db.exec('BEGIN')
+  try {
+    runQuery('DELETE FROM users WHERE id = ?', [req.user.id])
+    db.exec('COMMIT')
+    res.json({ ok: true })
+  } catch (err) {
+    try { db.exec('ROLLBACK') } catch { /* noop */ }
+    console.error('Account delete failed:', err)
+    res.status(500).json({ error: 'Failed to delete account' })
+  }
 })
 
 module.exports = router
