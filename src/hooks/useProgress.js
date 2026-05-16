@@ -54,7 +54,7 @@ export function useProgress(toast) {
     setBodyMetricsLoading(true)
     try {
       const data = await api.get('/body-metrics')
-      setBodyMetrics(data.metrics || [])
+      setBodyMetrics(data.history || [])
     } catch (err) {
       if (toast) toast(err.message || 'Failed to load body metrics', 'error')
     } finally {
@@ -65,14 +65,15 @@ export function useProgress(toast) {
   const logBodyMetric = useCallback(async (payload) => {
     try {
       const data = await api.post('/body-metrics', payload)
+      const entry = data.entry
       setBodyMetrics(prev => {
-        const existing = prev.findIndex(m => m.date === data.metric?.date)
+        const existing = prev.findIndex(m => m.date === entry?.date)
         if (existing !== -1) {
-          const next = [...prev]; next[existing] = data.metric; return next
+          const next = [...prev]; next[existing] = entry; return next
         }
-        return [data.metric, ...prev]
+        return [entry, ...prev]
       })
-      return data.metric
+      return entry
     } catch (err) {
       if (toast) toast(err.message || 'Failed to log body metric', 'error')
       return null
