@@ -90,7 +90,7 @@ export default function ActiveWorkout() {
 
   async function handleFinish(meta) {
     setSaving(true)
-    const result = await wo.finishWorkout(meta)
+    const result = await wo.finishWorkout(meta, { keepLocal: true })
     setSaving(false)
     setFinishOpen(false)
     if (!result) return
@@ -108,6 +108,7 @@ export default function ActiveWorkout() {
   function handleCelebrationDone() {
     const ids = celebration?.prsHit.map(p => p.exercise_id).join(',') || ''
     setCelebration(null)
+    wo.clearLocalWorkout()
     navigate(`/progress?tab=lifts${ids ? `&highlight=${encodeURIComponent(ids)}` : ''}`, { replace: true })
   }
 

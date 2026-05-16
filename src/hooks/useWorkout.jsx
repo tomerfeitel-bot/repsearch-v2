@@ -198,7 +198,7 @@ export function WorkoutProvider({ children }) {
     })
   }, [])
 
-  const finishWorkout = useCallback(async (meta = {}) => {
+  const finishWorkout = useCallback(async (meta = {}, options = {}) => {
     const w = workoutRef.current
     if (!w) return null
     // session_position computed by backend from set_number + timestamps; here we just send the sets in order.
@@ -238,14 +238,21 @@ export function WorkoutProvider({ children }) {
       })
       clearTimeout(debounceRef.current)
       await api.del('/active-workout').catch(() => {})
-      setWorkout(null)
-      setCollapsed(new Set())
+      if (!options.keepLocal) {
+        setWorkout(null)
+        setCollapsed(new Set())
+      }
       return result
     } catch (err) {
       toast(err.message || 'Failed to save workout', 'error')
       return null
     }
   }, [elapsedSec, toast])
+
+  const clearLocalWorkout = useCallback(() => {
+    setWorkout(null)
+    setCollapsed(new Set())
+  }, [])
 
   const discardWorkout = useCallback(async () => {
     clearTimeout(debounceRef.current)
@@ -284,6 +291,7 @@ export function WorkoutProvider({ children }) {
     pinField,
     unpinField,
     finishWorkout,
+    clearLocalWorkout,
     discardWorkout,
   }
 

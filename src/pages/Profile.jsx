@@ -167,14 +167,17 @@ function Settings({ user, updateUser, refresh, logout, toast }) {
           <div key={group.title} className="mt-5">
             <h3 className="mb-3 text-xs uppercase tracking-wider text-gray-500">{group.title}</h3>
             <div className="space-y-3">
-              {group.fields.map(field => (
-                <Field
-                  key={field.key}
-                  {...field}
-                  value={form[field.key]}
-                  onChange={v => setField(field.key, v)}
-                />
-              ))}
+              {group.fields.map(field => {
+                const { key, ...fieldProps } = field
+                return (
+                  <Field
+                    key={key}
+                    {...fieldProps}
+                    value={form[key]}
+                    onChange={v => setField(key, v)}
+                  />
+                )
+              })}
             </div>
           </div>
         ))}

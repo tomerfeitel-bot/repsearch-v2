@@ -3,6 +3,11 @@ import gsap from 'gsap'
 
 export default function CelebrationCard({ visible, prsHit = [], totalSets, durationMin, onDone }) {
   const rootRef = useRef(null)
+  const onDoneRef = useRef(onDone)
+
+  useEffect(() => {
+    onDoneRef.current = onDone
+  }, [onDone])
 
   useEffect(() => {
     if (!visible) return
@@ -12,9 +17,9 @@ export default function CelebrationCard({ visible, prsHit = [], totalSets, durat
       { scale: 0.92, opacity: 0 },
       { scale: 1, opacity: 1, duration: 0.35, ease: 'back.out(1.6)' },
     )
-    const t = setTimeout(() => onDone?.(), 2500)
+    const t = setTimeout(() => onDoneRef.current?.(), 2500)
     return () => clearTimeout(t)
-  }, [visible, onDone])
+  }, [visible])
 
   if (!visible) return null
 
